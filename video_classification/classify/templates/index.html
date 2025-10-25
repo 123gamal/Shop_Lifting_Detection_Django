@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Shoplifter Detection</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #e0f7fa, #ffffff);
+            text-align: center;
+            margin: 0;
+            padding: 40px;
+            color: #333;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            color: #00796b;
+            margin-bottom: 20px;
+        }
+
+        form {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            display: inline-block;
+        }
+
+        input[type="file"] {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        button {
+            background-color: #00796b;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #004d40;
+        }
+
+        h2 {
+            margin-top: 30px;
+            color: #333;
+            font-weight: normal;
+        }
+
+        .video-container {
+            margin-top: 25px;
+        }
+
+        video {
+            width: 70%;
+            max-width: 800px;
+            border-radius: 10px;
+            margin-top: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <h1>Shoplifter Detection</h1>
+
+    <form action="{% url 'predict' %}" method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="file" name="video" accept="video/*"><br><br>
+        <button type="submit">Upload & Predict</button>
+    </form>
+
+    {% if result %}
+        <h2>Prediction: {{ result }}</h2>
+    {% endif %}
+
+    {% if filename %}
+        <div class="video-container">
+            <h3>Uploaded Video:</h3>
+            <video id="videoPlayer" controls preload="auto" style="width: 70%; max-width: 800px; border-radius: 10px; margin-top: 15px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);">
+                <!-- Try without specifying type first -->
+                <source src="{% url 'stream_video' filename=filename %}">
+                <!-- Fallback with type -->
+                <source src="{% url 'stream_video' filename=filename %}" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+            <p id="videoError" style="color: red; display: none; margin-top: 10px;"></p>
+            <p id="videoInfo" style="color: #666; margin-top: 10px; font-size: 0.9em;">
+                Video file: {{ filename }}<br>
+                <button onclick="testVideo()" style="margin-top: 10px; padding: 5px 10px; cursor: pointer;">Test Video URL</button>
+            </p>
+        </div>
+
+        <script>
+            const video = document.getElementById('videoPlayer');
+            const errorMsg = document.getElementById('videoError');
+
+            // Test if browser can play the format
+            const canPlayMP4 = video.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
+            const canPlayWebM = video.canPlayType('video/webm; codecs="vp8, vorbis"');
+            console.log('Can play H.264 MP4:', canPlayMP4);
+            console.log('Can play WebM:', canPlayWebM);
+
+            video.addEventListener('error', function(e) {
+                console.error('Video error:', e);
+                console.error('Error code:', video.error ? video.error.code : 'unknown');
+                console.error('Error message:', video.error ? video.error.message : 'unknown');
+                console.error('Current source:', video.currentSrc);
+
+                let message = 'Error loading video. ';
+                if (video.error) {
+                    switch(video.error.code) {
+                        case 1:
+                            message += 'Video loading aborted.';
+                            break;
+                        case 2:
+                            message += 'Network error while loading video.';
+                            break;
+                        case 3:
+                            message += 'Video codec/format not supported by your browser. Try a different video or convert it to H.264 MP4.';
+                            break;
+                        case 4:
+                            message += 'Video not found or inaccessible.';
+                            break;
+                        default:
+                            message += 'Unknown error (code: ' + video.error.code + ').';
+                    }
+                }
+                errorMsg.textContent = message;
+                errorMsg.style.display = 'block';
+            });
+
+            video.addEventListener('loadedmetadata', function() {
+                console.log('✓ Video metadata loaded successfully');
+                console.log('Duration:', video.duration, 'seconds');
+                console.log('Dimensions:', video.videoWidth, 'x', video.videoHeight);
+            });
+
+            video.addEventListener('loadeddata', function() {
+                console.log('✓ Video data loaded');
+            });
+
+            video.addEventListener('canplay', function() {
+                console.log('✓ Video can play now');
+            });
+
+            video.addEventListener('canplaythrough', function() {
+                console.log('✓ Video can play through without buffering');
+            });
+
+            video.addEventListener('stalled', function() {
+                console.warn('⚠ Video playback stalled');
+            });
+
+            video.addEventListener('suspend', function() {
+                console.log('Video loading suspended');
+            });
+
+            video.addEventListener('waiting', function() {
+                console.log('Video is waiting for data...');
+            });
+
+            function testVideo() {
+                const url = "{% url 'stream_video' filename=filename %}";
+                console.log('Testing video URL:', url);
+                window.open(url, '_blank');
+            }
+
+            // Auto-play test (browsers might block this)
+            setTimeout(() => {
+                console.log('Ready state:', video.readyState);
+                console.log('Network state:', video.networkState);
+                console.log('Paused:', video.paused);
+            }, 2000);
+        </script>
+    {% endif %}
+</body>
+</html>
